@@ -230,12 +230,16 @@ def find_paths():
         return sys.argv[1], sys.argv[2]
     if len(sys.argv) == 2:
         return sys.argv[1], None
-    ins = sorted(f for f in os.listdir("/input") if f.endswith(".in"))
+    # The harness mounts the case under /input and expects /output, or
+    # passes the directories via MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR.
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    ins = sorted(f for f in os.listdir(in_dir) if f.endswith(".in"))
     if not ins:
-        raise SystemExit("no .in file found in /input")
+        raise SystemExit("no .in file found in input dir")
     name = ins[0]
-    return os.path.join("/input", name), os.path.join(
-        "/output", name[:-3] + ".out")
+    return os.path.join(in_dir, name), os.path.join(
+        out_dir, name[:-3] + ".out")
 
 
 def main():
