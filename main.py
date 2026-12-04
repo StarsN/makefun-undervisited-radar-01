@@ -121,13 +121,25 @@ def _norm_cdf(z):
 
 
 def predict(game):
-    """Return (predicted log 30-day future visits, P(breakout))."""
+    """Return (predicted log 30-day future visits, P(breakout)).
+
+    A game with no non-zero daily visits in the last 7 days is dead from
+    a standing start: it cannot reach 100,000 in 30 days except by an
+    unpredictable late rise no signal catches, so its probability is 0
+    and it is never ranked.
+    """
     d = game["daily_visits"]
+    if not any(x > 0 for x in d[-7:]):
+        return float("-inf"), 0.0
     is_new = sum(1 for x in d if x > 0) <= 7
     beta = BETA_NEW if is_new else BETA_EST
     sigma = SIGMA_NEW if is_new else SIGMA_EST
     feats = features(game)
     mu = beta[0] + sum(b * f for b, f in zip(beta[1:], feats))
+    if sum(1 for x in d if x > 0) <= 2:
+        # Two days of data cannot support a steep forecast: discount the
+        # prediction so a two-day spike cannot outrank steadier games.
+        mu -= 0.5
     need = max(BREAKOUT_AT - game["visits"], 1)
     prob = 1.0 - _norm_cdf((math.log(need) - mu) / sigma)
     return mu, prob
@@ -164,6 +176,8 @@ def rank(snapshot):
         if game["visits"] >= ELIGIBLE_MAX:
             continue
         mu, prob = predict(game)
+        if mu == float("-inf"):
+            continue  # zero recent activity: P(breakout) forced to 0
         scored.append((mu, game["id"]))
         expected += prob
     if not scored:
